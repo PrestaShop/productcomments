@@ -1,0 +1,53 @@
+<?php
+
+/*
+ * Signatures of the MCP PHP SDK (mcp/sdk) attributes used in src/Mcp/.
+ *
+ * The SDK requires PHP 8.2 and is not a dependency of the module: MCP servers read these
+ * attributes through reflection, without building them. These stubs only let PHPStan check them.
+ */
+
+namespace Mcp\Server\Capability\Attribute;
+
+use Mcp\Schema\ToolAnnotations;
+
+#[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_CLASS)]
+class McpTool
+{
+    /**
+     * @param array<mixed>|null $icons
+     * @param array<string, mixed>|null $meta
+     * @param array<string, mixed>|null $outputSchema
+     */
+    public function __construct(?string $name = null, ?string $title = null, ?string $description = null, ?ToolAnnotations $annotations = null, ?array $icons = null, ?array $meta = null, ?array $outputSchema = null)
+    {
+    }
+}
+
+#[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_PARAMETER)]
+class Schema
+{
+    /**
+     * @param array<string, mixed>|null $definition
+     * @param array<mixed>|null $enum
+     * @param int|float|null $minimum
+     * @param int|float|null $maximum
+     * @param int|float|null $multipleOf
+     * @param array<string, mixed>|null $items
+     * @param array<string, mixed>|null $properties
+     * @param list<string>|null $required
+     * @param bool|array<string, mixed>|null $additionalProperties
+     */
+    public function __construct(?array $definition = null, ?string $type = null, ?string $description = null, ?array $enum = null, ?string $format = null, ?int $minLength = null, ?int $maxLength = null, ?string $pattern = null, $minimum = null, $maximum = null, ?bool $exclusiveMinimum = null, ?bool $exclusiveMaximum = null, $multipleOf = null, ?array $items = null, ?int $minItems = null, ?int $maxItems = null, ?bool $uniqueItems = null, ?array $properties = null, ?array $required = null, $additionalProperties = null)
+    {
+    }
+}
+
+namespace Mcp\Schema;
+
+class ToolAnnotations
+{
+    public function __construct(?string $title = null, ?bool $readOnlyHint = null, ?bool $destructiveHint = null, ?bool $idempotentHint = null, ?bool $openWorldHint = null)
+    {
+    }
+}
