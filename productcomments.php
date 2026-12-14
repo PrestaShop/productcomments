@@ -258,7 +258,25 @@ class ProductComments extends Module implements WidgetInterface
             Tools::redirectAdmin($this->context->link->getAdminLink('AdminModules', true, [], ['configure' => $this->name]));
         }
 
+        $this->clearReviewsCache();
+    }
+
+    /**
+     * Clears the cached reviews after a moderation action.
+     */
+    public function clearReviewsCache(): void
+    {
         $this->_clearcache('productcomments_reviews.tpl');
+    }
+
+    /**
+     * Lets MCP servers find the tools declared with attributes in src/Mcp/.
+     *
+     * @return bool
+     */
+    public function isMcpCompliant()
+    {
+        return true;
     }
 
     public function getContent()
