@@ -27,20 +27,21 @@
 namespace PrestaShop\Module\ProductComment\Mcp;
 
 use Context;
-use Mcp\Schema\ToolAnnotations;
-use Mcp\Server\Capability\Attribute\McpTool;
-use Mcp\Server\Capability\Attribute\Schema;
 use Module;
 use PrestaShop\Module\ProductComment\Entity\ProductComment;
 use PrestaShop\Module\ProductComment\Repository\ProductCommentRepository;
+use PrestaShop\Module\PsMcpServer\Server\Attributes\PsMcpSchema;
+use PrestaShop\Module\PsMcpServer\Server\Attributes\PsMcpTool;
+use PrestaShop\Module\PsMcpServer\Server\Attributes\PsMcpToolAnnotations;
+use PrestaShop\Module\PsMcpServer\Server\Exceptions\PsMcpToolCallException;
 
 /**
  * MCP tools to moderate product reviews from an AI agent.
  *
- * The tools are declared with the attributes of the MCP PHP SDK (mcp/sdk), so that any MCP
- * server that reads them can publish them; productcomments::isMcpCompliant() lets the servers
- * find this module. The SDK is not a dependency: attributes are only read through reflection
- * by the server, never by the module.
+ * The tools are declared with the attributes of PrestaShop's MCP server (ps_mcp_server), which
+ * productcomments::isMcpCompliant() lets it find; other MCP servers can read them too. Neither
+ * ps_mcp_server nor the MCP PHP SDK is a dependency: attributes are only read through
+ * reflection by the server, never by the module.
  *
  * The module supports PHP 7.2, where "#[" starts a comment: every attribute must stay on a
  * single line, and a parameter attribute on its own line, or PHP 7 would comment out the code
@@ -63,17 +64,17 @@ class ProductCommentTools
      *
      * @return array{status: string, page: int, limit: int, total: int, reviews: list<array<string, mixed>>}
      */
-    #[McpTool(name: 'productcomments_list_reviews', title: 'Product reviews: list', annotations: new ToolAnnotations(null, true, null, null, false))]
+    #[PsMcpTool(name: 'productcomments_list_reviews', title: 'Product reviews: list', annotations: new PsMcpToolAnnotations(null, true, null, null, false))]
     public function listReviews(
-        #[Schema(enum: ['pending', 'approved', 'reported'])]
+        #[PsMcpSchema(enum: ['pending', 'approved', 'reported'])]
         string $status = self::STATUS_PENDING,
-        #[Schema(minimum: 1)]
+        #[PsMcpSchema(minimum: 1)]
         int $page = 1,
-        #[Schema(minimum: 1, maximum: 50)]
+        #[PsMcpSchema(minimum: 1, maximum: 50)]
         int $limit = 20
     ): array {
         if (!in_array($status, [self::STATUS_PENDING, self::STATUS_APPROVED, self::STATUS_REPORTED], true)) {
-            throw new ProductCommentToolCallException('Unknown status: use "pending", "approved" or "reported".');
+            throw $this->toolError('Unknown status: use "pending", "approved" or "reported".');
         }
         $page = max(1, $page);
         $limit = min(self::MAX_LIMIT, max(1, $limit));
@@ -110,9 +111,9 @@ class ProductCommentTools
      *
      * @return array{product_id: int, average_grade: float, reviews_count: int}
      */
-    #[McpTool(name: 'productcomments_get_product_rating', title: 'Product reviews: product rating', annotations: new ToolAnnotations(null, true, null, null, false))]
+    #[PsMcpTool(name: 'productcomments_get_product_rating', title: 'Product reviews: product rating', annotations: new PsMcpToolAnnotations(null, true, null, null, false))]
     public function getProductRating(
-        #[Schema(minimum: 1)]
+        #[PsMcpSchema(minimum: 1)]
         int $productId
     ): array {
         $repository = $this->getRepository();
@@ -131,9 +132,9 @@ class ProductCommentTools
      *
      * @return array{review_id: int, status: string}
      */
-    #[McpTool(name: 'productcomments_approve_review', title: 'Product reviews: approve', annotations: new ToolAnnotations(null, false, false, true, false))]
+    #[PsMcpTool(name: 'productcomments_approve_review', title: 'Product reviews: approve', annotations: new PsMcpToolAnnotations(null, false, false, true, false))]
     public function approveReview(
-        #[Schema(minimum: 1)]
+        #[PsMcpSchema(minimum: 1)]
         int $reviewId
     ): array {
         $repository = $this->getRepository();
@@ -154,9 +155,9 @@ class ProductCommentTools
      *
      * @return array{review_id: int, deleted: bool}
      */
-    #[McpTool(name: 'productcomments_delete_review', title: 'Product reviews: delete', annotations: new ToolAnnotations(null, false, true, true, false))]
+    #[PsMcpTool(name: 'productcomments_delete_review', title: 'Product reviews: delete', annotations: new PsMcpToolAnnotations(null, false, true, true, false))]
     public function deleteReview(
-        #[Schema(minimum: 1)]
+        #[PsMcpSchema(minimum: 1)]
         int $reviewId
     ): array {
         $repository = $this->getRepository();
@@ -189,7 +190,7 @@ class ProductCommentTools
     {
         $review = $repository->find($reviewId);
         if (null === $review || $review->isDeleted()) {
-            throw new ProductCommentToolCallException(sprintf('Review %d not found: call productcomments_list_reviews to get the IDs.', $reviewId));
+            throw $this->toolError(sprintf('Review %d not found: call productcomments_list_reviews to get the IDs.', $reviewId));
         }
 
         return $review;
@@ -199,7 +200,7 @@ class ProductCommentTools
     {
         $module = Module::getInstanceByName('productcomments');
         if (!$module instanceof \ProductComments || !$module->active) {
-            throw new ProductCommentToolCallException('The productcomments module is not enabled on this shop.');
+            throw $this->toolError('The productcomments module is not enabled on this shop.');
         }
 
         /** @var ProductCommentRepository $repository */
@@ -217,5 +218,20 @@ class ProductCommentTools
         if ($module instanceof \ProductComments) {
             $module->clearReviewsCache();
         }
+    }
+
+    /**
+     * Error whose message is sent to the agent.
+     *
+     * With ps_mcp_server, PsMcpToolCallException's constructor throws the MCP SDK exception that
+     * the server returns to the client. Without it, the module's own exception is returned.
+     */
+    private function toolError(string $message): \RuntimeException
+    {
+        if (class_exists(PsMcpToolCallException::class)) {
+            new PsMcpToolCallException($message, 1);
+        }
+
+        return new ProductCommentToolCallException($message);
     }
 }

@@ -29,8 +29,9 @@ namespace PrestaShop\Module\ProductComment\Mcp;
 /**
  * Error meant for the MCP client: its message tells the agent what went wrong and what to do.
  *
- * Its name ends with "ToolCallException", like ps_mcp_server's PsMcpToolCallException, so that a
- * server can forward the message to the client instead of a generic internal error.
+ * Thrown when ps_mcp_server is not installed (otherwise its PsMcpToolCallException is used). Its
+ * name ends with "ToolCallException", so that other MCP servers can forward the message to the
+ * client instead of a generic internal error.
  */
 class ProductCommentToolCallException extends \RuntimeException
 {
